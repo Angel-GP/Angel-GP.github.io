@@ -1,0 +1,151 @@
+/* 博客自定义响应式样式（由 scripts/custom-inject.js 注入到每个页面）
+ *
+ * 图片素材（tools/make-hero.py 生成，全部来自头像 avatar-bolin.png）：
+ *   /img/hero-bg.jpg              首页 桌面横版 1920x1080
+ *   /img/hero-bg-page.jpg         内页 桌面横版 1920x700（文章 / 归档 / 标签 / 分类 / 关于）
+ *   /img/hero-bg-mobile.jpg       首页 手机竖版 1080x1920
+ *   /img/hero-bg-mobile-page.jpg  内页 手机横版 1080x720
+ */
+
+/* ---------- 0. 桌面 & 平板：所有内页统一使用同款横幅 ---------- */
+#page-header.post-bg,
+#page-header.not-home-page {
+  background-image: url(/img/hero-bg-page.jpg) !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: scroll !important;
+}
+
+#page-header.post-bg {
+  height: 380px;
+}
+
+/* 平板竖屏（601–768px）：首页用 3:4 平板专用构图（标题在上方暗区，人物在下方） */
+@media screen and (min-width: 601px) and (max-width: 768px) {
+  #page-header.full_page {
+    background-image: url(/img/hero-bg-tablet.jpg) !important;
+    background-position: center top !important;
+    background-size: cover !important;
+    background-attachment: scroll !important;
+    height: 86vh !important;
+    min-height: 620px;
+    max-height: 860px;
+  }
+
+  #page-header.full_page #site-info {
+    top: 15% !important;
+    padding: 0 24px;
+  }
+
+  #page-header.full_page #site-title {
+    font-size: 2.2em;
+  }
+}
+
+/* ---------- 1. 手机端（<= 600px）：首页换竖版构图 ---------- */
+@media screen and (max-width: 600px) {
+  /* 首页：人物在中下部，标题放在上方留白区 */
+  #page-header.full_page {
+    background-image: url(/img/hero-bg-mobile.jpg) !important;
+    background-position: center top !important;
+    background-attachment: scroll !important;
+    height: 88vh !important;
+    min-height: 540px;
+    max-height: 800px;
+  }
+
+  #page-header.full_page #site-info {
+    top: 24% !important;
+    padding: 0 20px;
+  }
+
+  #page-header.full_page #site-title {
+    font-size: 1.85em;
+  }
+
+  #page-header.full_page #site-subtitle {
+    font-size: 1.05em;
+  }
+
+  #page-header.full_page #scroll-down {
+    bottom: 14px;
+  }
+
+  /* 文章页 / 归档 / 标签 / 分类 / 关于：手机版内页横幅（人物靠右下，左侧留给标题） */
+  #page-header.post-bg,
+  #page-header.not-home-page {
+    background-image: url(/img/hero-bg-mobile-page.jpg) !important;
+    background-position: right bottom !important;
+    background-size: cover !important;
+    background-attachment: scroll !important;
+  }
+
+  /* 内页横幅高度收紧，小屏首屏能直接看到内容 */
+  #page-header.post-bg {
+    height: 260px !important;
+  }
+
+  #page-header.not-home-page {
+    height: 210px !important;
+  }
+
+  #page-header.not-home-page #page-site-info {
+    top: 104px !important;
+  }
+
+  /* 文章标题压到横幅左下角，靠渐变暗区保证可读 */
+  #page-header.post-bg #post-info {
+    bottom: 22px;
+  }
+
+  #page-header.post-bg #post-info .post-title {
+    font-size: 1.75em;
+    line-height: 1.4;
+    padding-bottom: 2px;
+  }
+
+  #page-header.post-bg #post-info #post-meta {
+    font-size: 0.82em;
+  }
+
+  /* 手机底部的“已收藏/标签”等常规元素不用放大 */
+  #page-header #nav {
+    padding: 0 18px;
+    min-height: 56px;
+  }
+
+  #page-header #nav #blog-info .site-name {
+    font-size: 1.05em;
+  }
+
+  /* 汉堡按钮增大点击区域（显示/隐藏由主题自己在 .hide-menu 时控制，这里不要覆盖 display） */
+  #page-header #nav #toggle-menu {
+    padding: 8px 4px 8px 10px;
+    font-size: 1.15em;
+  }
+}
+
+/* ---------- 2. 手机端正文卡片细节 ---------- */
+@media screen and (max-width: 600px) {
+  #recent-posts .recent-post-info {
+    padding: 20px 18px !important;
+  }
+
+  #recent-posts .recent-post-info .article-title {
+    font-size: 1.25em;
+    line-height: 1.45;
+  }
+
+  /* 文章页正文左右边距一致，别一侧贴边 */
+  #article-container {
+    padding: 0 2px;
+  }
+}
+
+/* ---------- 3. 触摸设备：hover 效果会“卡住”，触摸时不做头像旋转 ---------- */
+@media (hover: none) {
+  .avatar-img img:hover {
+    transform: none !important;
+  }
+}
