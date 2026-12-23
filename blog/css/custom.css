@@ -10,7 +10,7 @@
 /* ---------- 0. 桌面 & 平板：所有内页统一使用同款横幅 ---------- */
 #page-header.post-bg,
 #page-header.not-home-page {
-  background-image: url(/img/hero-bg-page.jpg) !important;
+  background-image: url(../img/hero-bg-page.jpg) !important;
   background-position: center center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
@@ -24,7 +24,7 @@
 /* 平板竖屏（601–768px）：首页用 3:4 平板专用构图（标题在上方暗区，人物在下方） */
 @media screen and (min-width: 601px) and (max-width: 768px) {
   #page-header.full_page {
-    background-image: url(/img/hero-bg-tablet.jpg) !important;
+    background-image: url(../img/hero-bg-tablet.jpg) !important;
     background-position: center top !important;
     background-size: cover !important;
     background-attachment: scroll !important;
@@ -47,7 +47,7 @@
 @media screen and (max-width: 600px) {
   /* 首页：人物在中下部，标题放在上方留白区 */
   #page-header.full_page {
-    background-image: url(/img/hero-bg-mobile.jpg) !important;
+    background-image: url(../img/hero-bg-mobile.jpg) !important;
     background-position: center top !important;
     background-attachment: scroll !important;
     height: 88vh !important;
@@ -75,7 +75,7 @@
   /* 文章页 / 归档 / 标签 / 分类 / 关于：手机版内页横幅（人物靠右下，左侧留给标题） */
   #page-header.post-bg,
   #page-header.not-home-page {
-    background-image: url(/img/hero-bg-mobile-page.jpg) !important;
+    background-image: url(../img/hero-bg-mobile-page.jpg) !important;
     background-position: right bottom !important;
     background-size: cover !important;
     background-attachment: scroll !important;
