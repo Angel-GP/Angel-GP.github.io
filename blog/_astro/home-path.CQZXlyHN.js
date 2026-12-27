@@ -1,0 +1,1 @@
+function t(n){const e=`/${(n.split(/[?#]/,1)[0]||"/").replace(/^\/+|\/+$/g,"")}`;return e==="/"?"/":e.replace(/\/index\.html?$/i,"").replace(/\/+$/,"")||"/"}function r(n,e="/"){return t(n)===t(e)}export{t as n,r as t};
