@@ -1,0 +1,5 @@
+# GitHub Pages uses legacy Jekyll processing for this repository.
+# Keep the public site static while allowing Jekyll to render the root
+# directory-listing page and to publish Astro underscore-prefixed assets.
+include:
+  - _astro
