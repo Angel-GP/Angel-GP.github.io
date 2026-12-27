@@ -1,0 +1,407 @@
+---
+---
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文件夹列表</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f6f7f9;
+    color: #1f2328;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 26px 16px 60px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 1.35rem; }
+  button {
+    font: inherit;
+    font-size: .88rem;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #f0f3f6; }
+
+  .toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar-label { font-size: .85rem; color: #7a828c; margin-right: 2px; }
+  .toolbar button.active { background: #0969da; border-color: #0969da; color: #fff; }
+
+  .summary { color: #7a828c; font-size: .85rem; margin-bottom: 16px; }
+
+  .msg {
+    background: #fff8e6;
+    border: 1px solid #f0d48a;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: .9rem;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .msg.show { display: block; }
+  .msg code {
+    background: #f2e8c9;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: Consolas, monospace;
+  }
+  .msg button { margin-top: 10px; }
+
+  .card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid #e3e6ea;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .card:hover { border-color: #4a9eff; background: #f5f9ff; transform: translateX(4px); }
+  .card .name { font-weight: 700; font-size: 1.02rem; color: #0969da; word-break: break-all; }
+  .card:hover .name { text-decoration: underline; }
+  .card .go { color: #7a828c; font-size: .85rem; flex-shrink: 0; }
+
+  .empty { text-align: center; color: #7a828c; padding: 60px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>📁 文件夹列表</h1>
+    <button id="refreshBtn">🔄 刷新</button>
+  </header>
+
+  <div class="toolbar" id="toolbar">
+    <span class="toolbar-label">排序：</span>
+    <button data-sort="default" title="保持原始顺序">默认</button>
+    <button data-sort="az" title="按名称从 A 到 Z">名称 A→Z</button>
+    <button data-sort="za" title="按名称从 Z 到 A">名称 Z→A</button>
+  </div>
+
+  <div class="summary" id="summary"></div>
+  <div class="msg" id="msg"></div>
+  <main id="list"></main>
+</div>
+
+<!-- Jekyll 构建时注入：仓库中所有一级文件夹及其 index 文件 -->
+<script id="jekyll-data" type="application/json">
+{% assign folders = "" %}
+{% for f in site.static_files %}
+  {% assign parts = f.path | split: "/" %}
+  {% if parts.size == 3 %}
+    {% if parts[2] == "index.html" or parts[2] == "index.htm" %}
+      {% assign folders = folders | append: parts[1] | append: "=" | append: parts[2] | append: "|" %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+{
+  "folders": [{% assign first = true %}{% assign entries = folders | split: "|" | uniq %}{% for e in entries %}{% if e != "" %}{% assign kv = e | split: "=" %}{% unless first %},{% endunless %}
+    { "name": "{{ kv[0] }}", "idx": "{{ kv[1] }}" }{% assign first = false %}{% endif %}{% endfor %}
+  ]
+}
+</script>
+
+<script>
+(() => {
+  "use strict";
+
+  /* 页面自身标记：用于识别目录列表遮蔽 */
+  const MARKER = "DIRLIST_PAGE_V3";
+
+  const listEl = document.getElementById("list");
+  const msgEl = document.getElementById("msg");
+  const summaryEl = document.getElementById("summary");
+
+  /* ---------- 排序 ---------- */
+  let currentSort = localStorage.getItem("list.sort") || "default";
+  let currentEntries = null;
+
+  function updateSortButtons(){
+    document.querySelectorAll("#toolbar [data-sort]").forEach((b) =>
+      b.classList.toggle("active", b.dataset.sort === currentSort)
+    );
+  }
+  function sortEntries(entries){
+    if (currentSort === "az")
+      return [...entries].sort((a, b) => a.name.localeCompare(b.name, "zh"));
+    if (currentSort === "za")
+      return [...entries].sort((a, b) => b.name.localeCompare(a.name, "zh"));
+    return entries; // 默认：保持原始顺序
+  }
+  document.querySelectorAll("#toolbar [data-sort]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentSort = btn.dataset.sort;
+      localStorage.setItem("list.sort", currentSort);
+      updateSortButtons();
+      if (currentEntries) render(currentEntries);
+    });
+  });
+  updateSortButtons();
+
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+
+  const safeDecode = (s) => {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  };
+
+  /* 本页位于 /list/，扫描的是它的上一级（站点根目录），并排除自己所在的 list 文件夹 */
+  const BASE_URL = new URL("../", location.href);
+  const SELF_DIR = safeDecode(
+    new URL("./", location.href).pathname.replace(/\/+$/, "").split("/").pop()
+  );
+
+  const isListing = (text) => /Directory listing for/i.test(text) || /Index of \//i.test(text);
+
+  /* 移除本地未渲染的 Jekyll front matter 文本（仅本地直接打开时出现） */
+  (function removeFrontMatterText() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const toRemove = [];
+    while (walker.nextNode()) {
+      const n = walker.currentNode;
+      if (n.nodeValue && /^-{3,}\s*$/.test(n.nodeValue.trim())) toRemove.push(n);
+    }
+    toRemove.forEach((n) => n.remove());
+  })();
+
+  /* ---------- 数据源 A：本地服务器目录列表（动态） ---------- */
+  async function parseRoot() {
+    const res = await fetch(BASE_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    if (text.includes(MARKER)) throw new Error("shadowed");
+    if (!isListing(text)) throw new Error("shadowed");
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    const dirs = [];
+    doc.querySelectorAll("a[href]").forEach((a) => {
+      const href = a.getAttribute("href");
+      if (!href || /^(\/|\.\.|#|\?|https?:|mailto:)/i.test(href)) return;
+      if (href.endsWith("/")) {
+        dirs.push({ name: safeDecode(href.slice(0, -1)), href: new URL(href, BASE_URL).href });
+      }
+    });
+    return dirs;
+  }
+
+  async function probeIndex(dirHref) {
+    for (const idx of ["index.html", "index.htm"]) {
+      try {
+        const res = await fetch(dirHref + idx, { cache: "no-store" });
+        if (res.ok) return idx;
+      } catch (e) { /* 继续探测下一个 */ }
+    }
+    return null;
+  }
+
+  /* ---------- 数据源 B：Jekyll 构建时内嵌的数据（公网实时） ---------- */
+  function getJekyllData() {
+    const el = document.getElementById("jekyll-data");
+    if (!el) return null;
+    try {
+      const data = JSON.parse(el.textContent);
+      if (!Array.isArray(data.folders)) return null;
+      // 同一文件夹同时存在 index.html 和 index.htm 时去重，优先 index.html
+      const seen = new Map();
+      for (const f of data.folders) {
+        const prev = seen.get(f.name);
+        if (!prev || (prev.idx === "index.htm" && f.idx === "index.html")) seen.set(f.name, f);
+      }
+      return [...seen.values()];
+    } catch (e) { return null; }
+  }
+
+  /* ---------- 忽略列表：每行一个一级文件夹名称 ---------- */
+  function parseIgnored(text) {
+    return new Set(text.replace(/^\uFEFF/, "").split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#"))
+      .map((line) => line.replace(/^\.\//, "").replace(/\/$/, "")));
+  }
+
+  async function loadIgnoredFolders() {
+    const res = await fetch(new URL("list.ignore", BASE_URL), { cache: "no-store" });
+    if (res.status === 404) {
+      console.warn("list.ignore 不存在（404），忽略规则未生效");
+      return new Set();
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    return parseIgnored(text);
+  }
+
+  /* ---------- 数据源 C：直接双击本地文件（file://）时用文件夹选择器读取上一级 ---------- */
+  let pickedParent = null;
+
+  async function pickParentDirectory() {
+    if (typeof showDirectoryPicker !== "function") {
+      msgEl.innerHTML = "当前浏览器不支持选择文件夹。<br>本地预览：在站点根目录运行 <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000/list/</code>。";
+      return;
+    }
+    let dir;
+    try {
+      dir = await showDirectoryPicker({ mode: "read" });
+    } catch (e) {
+      return; // 用户取消选择
+    }
+    const expected = safeDecode(BASE_URL.pathname.replace(/\/+$/, "").split("/").pop());
+    if (dir.name !== expected) {
+      showLocalFileHelp(`请选择本页所在的上一级文件夹（名称应为 <code>${esc(expected)}</code>），也就是 <code>list</code> 的父文件夹。`);
+      return;
+    }
+    pickedParent = dir;
+    main();
+  }
+
+  async function scanDirectory(dir) {
+    let ignored = new Set();
+    try {
+      const fh = await dir.getFileHandle("list.ignore");
+      ignored = parseIgnored(await (await fh.getFile()).text());
+    } catch (e) {
+      if (e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
+      console.warn("list.ignore 不存在，忽略规则未生效");
+    }
+    const entries = [];
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind !== "directory") continue;
+      if (name === SELF_DIR || ignored.has(name)) continue;
+      for (const idx of ["index.html", "index.htm"]) {
+        try {
+          await handle.getFileHandle(idx);
+          entries.push({ name, idx, href: "../" + encodeURIComponent(name) + "/" });
+          break;
+        } catch (e) {
+          if (e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
+        }
+      }
+    }
+    return entries.sort((a, b) => a.name.localeCompare(b.name, "zh"));
+  }
+
+  function showLocalFileHelp(hint) {
+    msgEl.innerHTML = hint || `你正在直接双击打开本地文件，浏览器不允许网页读取相邻的 <code>list.ignore</code> 和文件夹。<br>
+       点下面的按钮选择本页所在的上一级文件夹即可预览；<br>
+       或照旧用本地服务器：在站点根目录运行 <code>python -m http.server 8000</code>，再访问 <code>http://localhost:8000/list/</code>。`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "选择上一级文件夹";
+    btn.addEventListener("click", pickParentDirectory);
+    msgEl.appendChild(btn);
+    msgEl.classList.add("show");
+  }
+
+  /* ---------- 主流程 ---------- */
+  async function main() {
+    msgEl.classList.remove("show");
+    summaryEl.textContent = "";
+    listEl.innerHTML = '<div class="empty">正在扫描…</div>';
+
+    if (location.protocol === "file:") {
+      if (!pickedParent) {
+        listEl.innerHTML = "";
+        showLocalFileHelp();
+        return;
+      }
+      try {
+        render(await scanDirectory(pickedParent));
+      } catch (e) {
+        console.warn("扫描所选文件夹失败", e);
+        pickedParent = null;
+        listEl.innerHTML = "";
+        showLocalFileHelp();
+      }
+      return;
+    }
+
+    let entries = null;
+    let ignoredFolders;
+    try {
+      ignoredFolders = await loadIgnoredFolders();
+    } catch (e) {
+      msgEl.textContent = "无法读取 list.ignore，请检查服务器配置后刷新。";
+      msgEl.classList.add("show");
+      listEl.innerHTML = "";
+      return;
+    }
+
+    // A: 本地服务器目录列表（本地 python -m http.server 场景）
+    try {
+      const dirs = await parseRoot();
+      entries = await Promise.all(
+        dirs
+          .filter((d) => d.name !== SELF_DIR && !ignoredFolders.has(d.name))
+          .sort((a, b) => a.name.localeCompare(b.name, "zh"))
+          .map(async (d) => ({ name: d.name, href: d.href, idx: await probeIndex(d.href) }))
+      );
+    } catch (e) {
+      // B: Jekyll 构建时注入的文件夹列表（GitHub Pages 公网场景，实时）
+      const jd = getJekyllData();
+      if (jd && jd.length) {
+        entries = jd.filter((f) => f.name !== SELF_DIR && !ignoredFolders.has(f.name))
+          .map((f) => ({
+            name: f.name,
+            href: new URL(encodeURIComponent(f.name) + "/", BASE_URL).href,
+            idx: f.idx
+          }));
+      }
+    }
+
+    if (!entries) {
+      msgEl.innerHTML =
+        `无法获取文件夹列表。<br>本页有两种使用方式：<br>
+         ① 本地：在站点根目录运行 <code>python -m http.server 8000</code> 后访问 <code>http://localhost:8000/list/</code><br>
+         ② 公网：部署到 GitHub Pages（构建时自动生成文件夹列表）`;
+      msgEl.classList.add("show");
+      listEl.innerHTML = "";
+      return;
+    }
+
+    render(entries);
+  }
+
+  function render(entries) {
+    // 只保留有 index 的文件夹
+    entries = entries.filter((e) => e.idx);
+    currentEntries = entries;
+
+    // 应用排序
+    entries = sortEntries(entries);
+
+    listEl.innerHTML = "";
+    if (!entries.length) {
+      summaryEl.textContent = "";
+      listEl.innerHTML = '<div class="empty">没有找到包含 index 页面的文件夹</div>';
+      return;
+    }
+
+    summaryEl.textContent = `共 ${entries.length} 个文件夹`;
+
+    entries.forEach((e) => {
+      const a = document.createElement("a");
+      a.className = "card";
+      a.href = e.href + e.idx;
+      a.innerHTML =
+        `<span class="name">📂 ${esc(e.name)}</span>` +
+        `<span class="go">打开 ↗</span>`;
+      listEl.appendChild(a);
+    });
+  }
+
+  document.getElementById("refreshBtn").addEventListener("click", main);
+  main();
+})();
+</script>
+</body>
+</html>
