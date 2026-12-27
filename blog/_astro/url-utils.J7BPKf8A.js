@@ -1,0 +1,1 @@
+import"./translation.CLXy0Jkz.js";import"./config.BDRonm6n.js";import"./date-utils.clgCnf7u.js";function i(r,e){return r.replace(/^\/|\/$/g,"").toLowerCase()===e.replace(/^\/|\/$/g,"").toLowerCase()}function o(...r){return r.join("/").replace(/\/+/g,"/")}function p(r){return o("","/blog/",r)}export{p as n,i as t};
